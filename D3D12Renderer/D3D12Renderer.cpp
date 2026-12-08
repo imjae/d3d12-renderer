@@ -1,6 +1,7 @@
 ﻿#include "D3D12Renderer.h"
 #include <d3dcompiler.h>
 #include <cstring>
+#include <cstdint>
 
 
 bool D3D12Renderer::Initialize(HWND hwnd)
@@ -161,13 +162,11 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 	const HRESULT psoHr = m_device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_pipelineState));
 	if (FAILED(psoHr)) return false;
 
-	const Vertex TriangleVertices[] = {
+	const Vertex RectangleVertices[] = {
 		{ { -0.5f, 0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },		// 좌측 상단
 		{ { -0.5f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } },		// 좌측 하단
 		{ { 0.5f, -0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } },		// 우측 하단
-		{ { -0.5f, 0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },		// 좌측 상단
-		{ { 0.5f, 0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } },		// 우측 상단
-		{ { 0.5f, -0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } }		// 우측 하단
+		{ { 0.5f, 0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } }		// 우측 상단
 	};
 
 	D3D12_HEAP_PROPERTIES uploadHeapProperties{};
@@ -177,7 +176,7 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 	// const auto heapProperties = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
 	D3D12_RESOURCE_DESC vertexBufferDesc{};
 	vertexBufferDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-	vertexBufferDesc.Width = sizeof(TriangleVertices);
+	vertexBufferDesc.Width = sizeof(RectangleVertices);
 	vertexBufferDesc.Height = 1;
 	vertexBufferDesc.DepthOrArraySize = 1;
 	vertexBufferDesc.MipLevels = 1;
@@ -196,7 +195,7 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 	);
 	if (FAILED(vertexBufferHr)) return false;
 
-	const SIZE_T vertexDataSize = sizeof(TriangleVertices);
+	const SIZE_T vertexDataSize = sizeof(RectangleVertices);
 
 	const D3D12_RANGE readRange{ 0, 0 };
 	void* mappedVertexData = nullptr;
@@ -204,7 +203,7 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 	const HRESULT mapHr = m_vertexBuffer->Map(0, &readRange, &mappedVertexData);
 	if (FAILED(mapHr)) return false;
 
-	std::memcpy(mappedVertexData, TriangleVertices, vertexDataSize);
+	std::memcpy(mappedVertexData, RectangleVertices, vertexDataSize);
 
 	const D3D12_RANGE writtenRange{ 0, vertexDataSize };
 	m_vertexBuffer->Unmap(0, &writtenRange);
@@ -212,6 +211,38 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 	m_vertexBufferView.BufferLocation = m_vertexBuffer->GetGPUVirtualAddress();
 	m_vertexBufferView.SizeInBytes = static_cast<UINT>(vertexDataSize);
 	m_vertexBufferView.StrideInBytes = static_cast<UINT>(sizeof(Vertex));
+
+	const std::uint16_t RectangleIndices[] = {
+		0, 2, 1,
+		0, 3, 2
+	};
+	const UINT indexBufferSize = static_cast<UINT>(sizeof(RectangleIndices));
+
+	D3D12_RESOURCE_DESC indexBufferDesc = vertexBufferDesc;
+	indexBufferDesc.Width = indexBufferSize;
+
+	const HRESULT indexBufferHr = m_device->CreateCommittedResource(
+		&uploadHeapProperties,
+		D3D12_HEAP_FLAG_NONE,
+		&indexBufferDesc,
+		D3D12_RESOURCE_STATE_GENERIC_READ,
+		nullptr,
+		IID_PPV_ARGS(&m_indexBuffer)
+	);
+	if (FAILED(indexBufferHr)) return false;
+
+	void* mappedIndexData = nullptr;
+	const HRESULT indexMapHr = m_indexBuffer->Map(0, &readRange, &mappedIndexData);
+	if (FAILED(indexMapHr)) return false;
+		
+	std::memcpy(mappedIndexData, RectangleIndices, indexBufferSize);
+
+	const D3D12_RANGE indexWrittenRange{ 0, indexBufferSize };
+	m_indexBuffer->Unmap(0, &indexWrittenRange);
+	
+	m_indexBufferView.BufferLocation = m_indexBuffer->GetGPUVirtualAddress();
+	m_indexBufferView.SizeInBytes = indexBufferSize;
+	m_indexBufferView.Format = DXGI_FORMAT_R16_UINT;
 
 	const HRESULT commandListHr = m_device->CreateCommandList(
 		0,
@@ -306,7 +337,8 @@ bool D3D12Renderer::Render()
 	m_commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
 	m_commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	m_commandList->IASetVertexBuffers(0, 1, &m_vertexBufferView);
-	m_commandList->DrawInstanced(6, 2, 0, 0);
+	m_commandList->IASetIndexBuffer(&m_indexBufferView);
+	m_commandList->DrawIndexedInstanced(6, 1, 0, 0, 0);
 
 	barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
 	barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
