@@ -86,11 +86,9 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 		rtvHandle.ptr += m_rtvDescriptorSize;
 	}
 
-	const auto desc = m_backBuffers[0]->GetDesc();
-	Resize(static_cast<UINT>(desc.Width), desc.Height);
-
 	HRESULT commandAllocatorHr = m_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&m_commandAllocator));
 	if (FAILED(commandAllocatorHr)) return false;
+
 
 	ComPtr<ID3DBlob> vertexShader;
 	ComPtr<ID3DBlob> pixelShader;
@@ -162,10 +160,14 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 
 	const HRESULT psoHr = m_device->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&m_pipelineState));
 	if (FAILED(psoHr)) return false;
+
 	const Vertex TriangleVertices[] = {
-		{ { 0.0f, 0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },
-		{ { 0.5f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } },
-		{ { -0.5f, -0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } }
+		{ { -0.5f, 0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },		// 좌측 상단
+		{ { -0.5f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } },		// 좌측 하단
+		{ { 0.5f, -0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } },		// 우측 하단
+		{ { -0.5f, 0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f, 1.0f } },		// 좌측 상단
+		{ { 0.5f, 0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f, 1.0f } },		// 우측 상단
+		{ { 0.5f, -0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f, 1.0f } }		// 우측 하단
 	};
 
 	D3D12_HEAP_PROPERTIES uploadHeapProperties{};
@@ -298,15 +300,13 @@ bool D3D12Renderer::Render()
 	};
 
 	m_commandList->SetGraphicsRootSignature(m_rootSignature.Get());
-	//m_commandList->RSSetViewports(1, &m_viewport);
 	m_commandList->RSSetViewports(1, &viewport);
-	//m_commandList->RSSetScissorRects(1, &m_scissorRect);
 	m_commandList->RSSetScissorRects(1, &scissorRect);
 
 	m_commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, nullptr);
 	m_commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	m_commandList->IASetVertexBuffers(0, 1, &m_vertexBufferView);
-	m_commandList->DrawInstanced(3, 1, 0, 0);
+	m_commandList->DrawInstanced(6, 2, 0, 0);
 
 	barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
 	barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
@@ -323,20 +323,4 @@ bool D3D12Renderer::Render()
 
 	bool gpuFinished = WaitForGPU();
 	return SUCCEEDED(presentHr) && gpuFinished;
-}
-
-void D3D12Renderer::Resize(UINT width, UINT height)
-{
-	m_viewport = {
-		0.0f,0.0f,                 // TopLeftX, TopLeftY
-		static_cast<float>(width),  // Width
-		static_cast<float>(height), // Height
-	};
-
-	m_scissorRect = {
-		0,						  // left
-		0,						  // top
-		static_cast<LONG>(width),   // right
-		static_cast<LONG>(height)   // bottom
-	};
 }
