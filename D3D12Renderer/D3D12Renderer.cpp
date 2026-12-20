@@ -121,6 +121,7 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 	);
 
 	if (FAILED(rootSignatureHr)) return false;
+
 	const D3D12_INPUT_ELEMENT_DESC inputElements[] = {
 		{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, static_cast<UINT>(offsetof(Vertex, position)), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
 		{ "COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, static_cast<UINT>(offsetof(Vertex, color)), D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 }
@@ -195,7 +196,6 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 	);
 	if (FAILED(vertexBufferHr)) return false;
 
-	const SIZE_T vertexDataSize = sizeof(RectangleVertices);
 
 	const D3D12_RANGE readRange{ 0, 0 };
 	void* mappedVertexData = nullptr;
@@ -203,6 +203,7 @@ bool D3D12Renderer::Initialize(HWND hwnd)
 	const HRESULT mapHr = m_vertexBuffer->Map(0, &readRange, &mappedVertexData);
 	if (FAILED(mapHr)) return false;
 
+	const SIZE_T vertexDataSize = sizeof(RectangleVertices);
 	std::memcpy(mappedVertexData, RectangleVertices, vertexDataSize);
 
 	const D3D12_RANGE writtenRange{ 0, vertexDataSize };
